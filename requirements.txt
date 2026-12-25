@@ -1,0 +1,8 @@
+# Phase 1: UI shell only. No API dependencies.
+#
+# PyGObject is usually installed system-wide on Arch:
+#   sudo pacman -S python-gobject gtk4
+#
+# If you prefer pip (not recommended on Arch), use:
+#   pip install PyGObject
+PyGObject>=3.42
