@@ -206,6 +206,42 @@ entry.entry:focus {
   margin-top: 8px;
 }
 
+/* ---------------- Sidebar ---------------- */
+.sidebar {
+  background-color: rgba(12, 12, 20, 0.98);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 8px;
+}
+
+.sidebar-btn {
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 8px 10px;
+  color: #d9d7ee;
+  font-size: 12px;
+  min-width: 0;
+}
+
+.sidebar-btn:hover {
+  background-color: rgba(124, 107, 255, 0.20);
+  border-color: rgba(124, 107, 255, 0.60);
+  color: #ffffff;
+}
+
+.sidebar listbox {
+  background: none;
+}
+
+.sidebar listbox row {
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+
+.sidebar listbox row:selected {
+  background-color: rgba(124, 107, 255, 0.25);
+}
+
 /* ---------------- Focus rings ---------------- */
 /* Drop the default (blue) focus ring; the violet ring on the input box
    (input-container:focus-within) is the one we keep. */

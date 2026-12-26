@@ -21,6 +21,8 @@ import threading
 from ui.widgets import Orb
 from core.config import Config, DEFAULT_SYSTEM_PROMPT, DEFAULT_FALLBACK_PROMPT
 from core.storage import ChatStorage
+from core.conversations import ConversationStore
+from core.responder import Responder
 
 
 # Path to the stylesheet next to this file.
@@ -45,13 +47,18 @@ def _is_rtl(text):
 class ChatWindow(Adw.ApplicationWindow):
     """Main chat window, styled as a floating side panel."""
 
-    def __init__(self, app, responder, storage=None, config=None):
+    def __init__(self, app, responder=None, storage=None, config=None):
         super().__init__(application=app)
-        self.responder = responder
-        self.storage = storage if storage is not None else ChatStorage()
         self.config = config if config is not None else Config()
-        self.responder.config = self.config
+        self.store = ConversationStore()
+        self.responders = {}
+        if responder is not None:
+            responder.config = self.config
         self.messages = []
+        self.current_chat_id = None
+        self._stream_label = None
+        self._stream_row = None
+        self._stream_text = ""
         self._busy = False
         self.set_title("Yavar")
 
@@ -74,12 +81,22 @@ class ChatWindow(Adw.ApplicationWindow):
         self.toasts = Adw.ToastOverlay()
         self.set_content(self.toasts)
 
-        # Root vertical layout: header, body, bottom bar.
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        root.add_css_class("root")
-        self.toasts.set_child(root)
+        # Main area fills the window; sidebar is a drawer overlay.
+        main_area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        main_area.set_hexpand(True)
+        main_area.add_css_class("root")
 
-        root.append(self._build_header())
+        self.sidebar = self._build_sidebar()
+        self.sidebar.set_halign(Gtk.Align.START)
+        self.sidebar.set_valign(Gtk.Align.FILL)
+        self.sidebar.set_visible(False)
+
+        overlay = Gtk.Overlay()
+        overlay.set_child(main_area)
+        overlay.add_overlay(self.sidebar)
+        self.toasts.set_child(overlay)
+
+        main_area.append(self._build_header())
 
         # Body: switch between the welcome screen and the chat history.
         self.stack = Gtk.Stack()
@@ -92,14 +109,14 @@ class ChatWindow(Adw.ApplicationWindow):
         self.stack.add_named(self._build_history(), "chat")
         self.stack.add_named(self._build_settings(), "settings")
         self.stack.set_visible_child_name("empty")
-        root.append(self.stack)
+        main_area.append(self.stack)
 
-        root.append(self._build_bottom())
+        main_area.append(self._build_bottom())
 
         self._install_shortcuts()
 
-        # Restore any saved chat history.
-        self._restore_history()
+        # Load the main conversation.
+        self._switch_chat(self.store.main_id)
 
         # Keep focus on the entry.
         self.entry.grab_focus()
@@ -110,6 +127,7 @@ class ChatWindow(Adw.ApplicationWindow):
     def _build_header(self):
         header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         header.add_css_class("header")
+        header.set_hexpand(True)
 
         header.append(Orb(40))
 
@@ -124,6 +142,13 @@ class ChatWindow(Adw.ApplicationWindow):
         title_box.append(title)
         title_box.append(subtitle)
         header.append(title_box)
+
+        sidebar_btn = Gtk.Button()
+        sidebar_btn.add_css_class("icon-btn")
+        sidebar_btn.set_tooltip_text("نوار کناری")
+        sidebar_btn.set_child(Gtk.Image.new_from_icon_name("sidebar-show-symbolic"))
+        sidebar_btn.connect("clicked", lambda *_: self._toggle_sidebar())
+        header.append(sidebar_btn)
 
         settings_btn = Gtk.Button()
         settings_btn.add_css_class("icon-btn")
@@ -411,6 +436,152 @@ class ChatWindow(Adw.ApplicationWindow):
             self.model_row.set_text(s.get("model", ""))
             self.api_key_row.set_text("")
 
+    def _build_sidebar(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.add_css_class("sidebar")
+        box.set_size_request(150, -1)
+        box.set_margin_start(6)
+        box.set_margin_end(6)
+        box.set_margin_top(6)
+        box.set_margin_bottom(6)
+
+        title = Gtk.Label(label="چت‌ها")
+        title.add_css_class("title")
+        title.set_xalign(0.0)
+        box.append(title)
+
+        new_btn = Gtk.Button(label="چت جدید")
+        new_btn.add_css_class("sidebar-btn")
+        new_btn.connect("clicked", lambda *_: self._new_chat())
+        box.append(new_btn)
+
+        rename_btn = Gtk.Button(label="تغییر نام")
+        rename_btn.add_css_class("sidebar-btn")
+        rename_btn.connect("clicked", lambda *_: self._rename_current_chat())
+        box.append(rename_btn)
+
+        self.chat_list = Gtk.ListBox()
+        self.chat_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self.chat_list.connect("row-activated", self._on_chat_selected)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_vexpand(True)
+        scroll.set_child(self.chat_list)
+        box.append(scroll)
+
+        del_btn = Gtk.Button(label="حذف")
+        del_btn.add_css_class("sidebar-btn")
+        del_btn.connect("clicked", lambda *_: self._delete_current_chat())
+        box.append(del_btn)
+
+        self._refresh_sidebar()
+        return box
+
+    def _refresh_sidebar(self):
+        # Clear list.
+        child = self.chat_list.get_first_child()
+        while child is not None:
+            nxt = child.get_next_sibling()
+            self.chat_list.remove(child)
+            child = nxt
+        for chat in self.store.list_chats():
+            row = Gtk.ListBoxRow()
+            lbl = Gtk.Label(label=chat["title"])
+            lbl.set_xalign(0.0)
+            if chat["id"] == self.store.main_id:
+                lbl.set_markup("<b>Main</b>")
+            row.set_child(lbl)
+            row.chat_id = chat["id"]
+            self.chat_list.append(row)
+        # Select current.
+        if self.current_chat_id:
+            for row in self._sidebar_rows():
+                if getattr(row, "chat_id", None) == self.current_chat_id:
+                    self.chat_list.select_row(row)
+
+    def _sidebar_rows(self):
+        rows = []
+        row = self.chat_list.get_first_child()
+        while row is not None:
+            rows.append(row)
+            row = row.get_next_sibling()
+        return rows
+
+    def _on_chat_selected(self, _listbox, row):
+        if row is not None and getattr(row, "chat_id", None):
+            self._switch_chat(row.chat_id)
+
+    def _get_responder(self, chat_id):
+        if chat_id not in self.responders:
+            self.responders[chat_id] = Responder(self.config)
+        return self.responders[chat_id]
+
+    def _switch_chat(self, chat_id):
+        # Save current messages.
+        if self.current_chat_id:
+            self.store.save_messages(self.current_chat_id, self.messages)
+        chat = self.store.get(chat_id)
+        if not chat:
+            return
+        self.current_chat_id = chat_id
+        loaded = self.store.load_messages(chat_id)
+        self.responder = self._get_responder(chat_id)
+        # Clear and render.
+        child = self.messages_box.get_first_child()
+        while child is not None:
+            nxt = child.get_next_sibling()
+            self.messages_box.remove(child)
+            child = nxt
+        self.messages = []
+        for item in loaded:
+            self._add_message(
+                item.get("role", "assistant"),
+                item.get("text", ""),
+                timestamp=item.get("time"),
+                persist=False,
+            )
+        if self.messages:
+            self.stack.set_visible_child_name("chat")
+        else:
+            self.stack.set_visible_child_name("empty")
+        self._refresh_sidebar()
+
+    def _toggle_sidebar(self):
+        self.sidebar.set_visible(not self.sidebar.get_visible())
+
+    def _rename_current_chat(self):
+        chat = self.store.get(self.current_chat_id)
+        if not chat:
+            return
+        dialog = Adw.MessageDialog.new(self, "تغییر نام چت", None)
+        entry = Gtk.Entry()
+        entry.set_text(chat["title"])
+        dialog.set_extra_child(entry)
+        dialog.add_response("cancel", "لغو")
+        dialog.add_response("rename", "ذخیره")
+        dialog.set_response_appearance("rename", Adw.ResponseAppearance.SUGGESTED)
+        dialog.connect("response", lambda d, r: self._finish_rename(chat, entry, r))
+        dialog.present()
+
+    def _finish_rename(self, chat, entry, response):
+        if response == "rename":
+            title = entry.get_text().strip()
+            if title:
+                self.store.rename_chat(chat["id"], title)
+                self._refresh_sidebar()
+
+    def _new_chat(self):
+        chat = self.store.create_chat("New chat")
+        self._switch_chat(chat["id"])
+
+    def _delete_current_chat(self):
+        if self.current_chat_id == self.store.main_id:
+            toast = Adw.Toast.new("Cannot delete main chat")
+            toast.set_timeout(2)
+            self.toasts.add_toast(toast)
+            return
+        self.store.delete_chat(self.current_chat_id)
+        self._switch_chat(self.store.main_id)
+
     def _settings_back(self):
         # Return to chat if there are messages, else empty.
         if self.messages:
@@ -557,8 +728,8 @@ class ChatWindow(Adw.ApplicationWindow):
 
         # Track the message in memory and persist it (unless restoring).
         self.messages.append({"role": role, "text": text, "time": timestamp})
-        if persist:
-            self.storage.save(self.messages)
+        if persist and self.current_chat_id:
+            self.store.save_messages(self.current_chat_id, self.messages)
 
         # Show the chat history page once the first message arrives.
         if self.stack.get_visible_child_name() != "chat":
@@ -598,8 +769,99 @@ class ChatWindow(Adw.ApplicationWindow):
             return
         self.entry.set_text("")
         self._add_message("user", message)
+        if self.current_chat_id == self.store.main_id and message.startswith("/"):
+            self._set_busy(True)
+            threading.Thread(target=self._run_command, args=(message,), daemon=True).start()
+            return
         self._set_busy(True)
         threading.Thread(target=self._fetch_reply, args=(message,), daemon=True).start()
+
+    def _run_command(self, message):
+        try:
+            result = self._execute_command(message)
+        except Exception as e:  # noqa: BLE001
+            result = f"Error: {e}"
+        GLib.idle_add(self._finish_command, result)
+
+    def _finish_command(self, result):
+        self._add_message("assistant", result)
+        self._set_busy(False)
+        return False
+
+    def _find_chat(self, title):
+        title = (title or "").strip().lower()
+        for chat in self.store.list_chats():
+            if chat["title"].lower() == title:
+                return chat
+        for chat in self.store.list_chats():
+            if title in chat["title"].lower():
+                return chat
+        return None
+
+    def _execute_command(self, message):
+        parts = message.strip().split()
+        cmd = parts[0].lower() if parts else ""
+        if cmd == "/help":
+            return ("Commands: /new [title], /list, /switch <title>, "
+                    "/delete <title>, /rename <old> <new>, /send <title> <msg>")
+        if cmd == "/list":
+            return "\n".join(
+                ("* " if c["id"] == self.store.main_id else "  ") + c["title"]
+                for c in self.store.list_chats()
+            )
+        if cmd == "/new":
+            title = " ".join(parts[1:]) or "New chat"
+            chat = self.store.create_chat(title)
+            self._switch_chat(chat["id"])
+            return f"Created chat: {chat['title']}"
+        if cmd == "/switch":
+            title = " ".join(parts[1:])
+            chat = self._find_chat(title)
+            if not chat:
+                return f"Chat not found: {title}"
+            self._switch_chat(chat["id"])
+            return f"Switched to: {chat['title']}"
+        if cmd == "/delete":
+            title = " ".join(parts[1:])
+            chat = self._find_chat(title)
+            if not chat:
+                return f"Chat not found: {title}"
+            if chat["id"] == self.store.main_id:
+                return "Cannot delete main chat."
+            self.store.delete_chat(chat["id"])
+            if self.current_chat_id == chat["id"]:
+                self._switch_chat(self.store.main_id)
+            else:
+                self._refresh_sidebar()
+            return f"Deleted chat: {chat['title']}"
+        if cmd == "/rename":
+            if len(parts) < 3:
+                return "Usage: /rename <old> <new>"
+            old = parts[1]
+            new = " ".join(parts[2:])
+            chat = self._find_chat(old)
+            if not chat:
+                return f"Chat not found: {old}"
+            self.store.rename_chat(chat["id"], new)
+            self._refresh_sidebar()
+            return f"Renamed to: {new}"
+        if cmd == "/send":
+            if len(parts) < 3:
+                return "Usage: /send <title> <message>"
+            title = parts[1]
+            msg = " ".join(parts[2:])
+            chat = self._find_chat(title)
+            if not chat:
+                return f"Chat not found: {title}"
+            r = self._get_responder(chat["id"])
+            reply = r.get_response(msg)
+            # Save in target chat history.
+            target_msgs = self.store.load_messages(chat["id"])
+            target_msgs.append({"role": "user", "text": msg, "time": __import__("datetime").datetime.now().strftime("%H:%M")})
+            target_msgs.append({"role": "assistant", "text": reply, "time": __import__("datetime").datetime.now().strftime("%H:%M")})
+            self.store.save_messages(chat["id"], target_msgs)
+            return f"[{chat['title']}] {reply}"
+        return "Unknown command. Type /help."
 
     def _fetch_reply(self, message):
         started = threading.Event()
@@ -665,7 +927,8 @@ class ChatWindow(Adw.ApplicationWindow):
             self._stream_label.set_label(reply)
         timestamp = datetime.datetime.now().strftime("%H:%M")
         self.messages.append({"role": "assistant", "text": reply, "time": timestamp})
-        self.storage.save(self.messages)
+        if self.current_chat_id:
+            self.store.save_messages(self.current_chat_id, self.messages)
         self._stream_label = None
         self._stream_row = None
         self._set_busy(False)
@@ -683,7 +946,7 @@ class ChatWindow(Adw.ApplicationWindow):
             self.messages_box.remove(child)
             child = nxt
         self.messages = []
-        self.storage.clear()
+        self.store.save_messages(self.current_chat_id, [])
         self.responder.clear()
         self.stack.set_visible_child_name("empty")
 
