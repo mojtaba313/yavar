@@ -11,7 +11,11 @@ import urllib.request
 
 
 class Provider:
-    def complete(self, prompt: str) -> str:
+    def complete(self, messages, json_mode=False) -> str:
+        """Send a list of {role, content} messages and return raw text.
+
+        When json_mode is True, ask the provider to return JSON only.
+        """
         raise NotImplementedError
 
 
@@ -20,13 +24,16 @@ class OllamaProvider(Provider):
         self.base_url = base_url.rstrip("/")
         self.model = model
 
-    def complete(self, prompt):
+    def complete(self, messages, json_mode=False):
         url = self.base_url + "/api/chat"
         body = {
             "model": self.model,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": messages,
             "stream": False,
+            "options": {"temperature": 0.3},
         }
+        if json_mode:
+            body["format"] = "json"
         req = urllib.request.Request(
             url,
             data=json.dumps(body).encode("utf-8"),
@@ -49,7 +56,7 @@ class OpenAICompatibleProvider(Provider):
         self.model = model
         self.api_key = api_key
 
-    def complete(self, prompt):
+    def complete(self, messages, json_mode=False):
         if not self.model:
             return "No model set. Open settings and choose a model."
         if not self.api_key:
@@ -57,9 +64,11 @@ class OpenAICompatibleProvider(Provider):
         url = self.base_url + "/chat/completions"
         body = {
             "model": self.model,
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.7,
+            "messages": messages,
+            "temperature": 0.3,
         }
+        if json_mode:
+            body["response_format"] = {"type": "json_object"}
         headers = {
             "Content-Type": "application/json",
             "Authorization": "Bearer " + self.api_key,

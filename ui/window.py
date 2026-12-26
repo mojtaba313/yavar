@@ -19,7 +19,7 @@ from gi.repository import Gtk, Gdk, GLib, Adw
 import threading
 
 from ui.widgets import Orb
-from core.config import Config
+from core.config import Config, DEFAULT_SYSTEM_PROMPT, DEFAULT_FALLBACK_PROMPT
 from core.storage import ChatStorage
 
 
@@ -292,6 +292,55 @@ class ChatWindow(Adw.ApplicationWindow):
 
         self._sync_provider_fields()
 
+        # Prompts group.
+        prompts_group = Adw.PreferencesGroup()
+        prompts_group.set_title("Prompts")
+        page.add(prompts_group)
+
+        sys_label = Gtk.Label(label="System prompt")
+        sys_label.add_css_class("settings-label")
+        sys_label.set_xalign(0.0)
+        prompts_group.add(sys_label)
+
+        sys_scroll = Gtk.ScrolledWindow()
+        sys_scroll.set_min_content_height(240)
+        sys_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        self.system_prompt_view = Gtk.TextView()
+        self.system_prompt_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        self.system_prompt_view.set_monospace(True)
+        buf = self.system_prompt_view.get_buffer()
+        buf.set_text(self.config.system_prompt)
+        sys_scroll.set_child(self.system_prompt_view)
+        prompts_group.add(sys_scroll)
+
+        sys_reset = Gtk.Button(label="Reset")
+        sys_reset.add_css_class("chip")
+        sys_reset.set_halign(Gtk.Align.END)
+        sys_reset.connect("clicked", lambda *_: self._reset_prompt("system"))
+        prompts_group.add(sys_reset)
+
+        fb_label = Gtk.Label(label="Fallback prompt")
+        fb_label.add_css_class("settings-label")
+        fb_label.set_xalign(0.0)
+        prompts_group.add(fb_label)
+
+        fb_scroll = Gtk.ScrolledWindow()
+        fb_scroll.set_min_content_height(160)
+        fb_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        self.fallback_prompt_view = Gtk.TextView()
+        self.fallback_prompt_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        self.fallback_prompt_view.set_monospace(True)
+        buf2 = self.fallback_prompt_view.get_buffer()
+        buf2.set_text(self.config.fallback_prompt)
+        fb_scroll.set_child(self.fallback_prompt_view)
+        prompts_group.add(fb_scroll)
+
+        fb_reset = Gtk.Button(label="Reset")
+        fb_reset.add_css_class("chip")
+        fb_reset.set_halign(Gtk.Align.END)
+        fb_reset.connect("clicked", lambda *_: self._reset_prompt("fallback"))
+        prompts_group.add(fb_reset)
+
         # Actions group.
         actions = Adw.PreferencesGroup()
         page.add(actions)
@@ -374,6 +423,14 @@ class ChatWindow(Adw.ApplicationWindow):
         self.config.provider = "openai" if is_api else "ollama"
         base_url = self.base_url_row.get_text().strip()
         model = self.model_row.get_text().strip()
+
+        sys_buf = self.system_prompt_view.get_buffer()
+        sys_text = sys_buf.get_text(sys_buf.get_start_iter(), sys_buf.get_end_iter(), False).strip()
+        self.config.system_prompt = sys_text
+
+        fb_buf = self.fallback_prompt_view.get_buffer()
+        fb_text = fb_buf.get_text(fb_buf.get_start_iter(), fb_buf.get_end_iter(), False).strip()
+        self.config.fallback_prompt = fb_text
         if is_api:
             s = self.config.section("openai")
             s["base_url"] = base_url or s.get("base_url", "")
@@ -387,6 +444,14 @@ class ChatWindow(Adw.ApplicationWindow):
         self.responder.config = self.config
         self.responder.reload()
         self.settings_status.set_text("ذخیره شد")
+
+    def _reset_prompt(self, which):
+        if which == "system":
+            buf = self.system_prompt_view.get_buffer()
+            buf.set_text(DEFAULT_SYSTEM_PROMPT)
+        else:
+            buf = self.fallback_prompt_view.get_buffer()
+            buf.set_text(DEFAULT_FALLBACK_PROMPT)
 
     def _on_test_provider(self, *_):
         is_api = (self.provider_row.get_selected() == 1)
@@ -558,6 +623,7 @@ class ChatWindow(Adw.ApplicationWindow):
             child = nxt
         self.messages = []
         self.storage.clear()
+        self.responder.clear()
         self.stack.set_visible_child_name("empty")
 
         toast = Adw.Toast.new("گفتگو پاک شد")
