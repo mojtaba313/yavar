@@ -63,6 +63,102 @@ class Responder:
         messages = self._build_messages()
         raw = self.provider.complete(messages, json_mode=True)
 
+        reply, memory_ok, new_summary, new_facts = self._finalize(user_message, raw)
+
+        if memory_ok:
+            if new_summary is not None:
+                self.summary = self._trim_summary(new_summary)
+            if new_facts:
+                for f in new_facts:
+                    if f and f not in self.pinned_facts:
+                        self.pinned_facts.append(f)
+
+        self.recent.append({"role": "assistant", "content": reply})
+        self._trim_recent()
+        return reply
+
+    def get_response_stream(self, user_message: str):
+        self.recent.append({"role": "user", "content": user_message})
+
+        messages = self._build_messages()
+        accumulated = ""
+        streamed_reply = ""
+        error = False
+        try:
+            for chunk in self.provider.stream(messages, json_mode=True):
+                accumulated += chunk
+                low = accumulated.strip().lower()
+                if low and not low.startswith("{") and ("error" in low or "could not reach" in low):
+                    error = True
+                    break
+                new_reply = self._extract_reply(accumulated)
+                if new_reply is not None and len(new_reply) > len(streamed_reply):
+                    delta = new_reply[len(streamed_reply):]
+                    streamed_reply = new_reply
+                    yield ("chunk", delta)
+        except Exception as e:  # noqa: BLE001
+            error = True
+            accumulated = f"Error: {e}"
+
+        if error:
+            msg = accumulated.strip() or "Sorry, I could not reply."
+            self.recent.append({"role": "assistant", "content": msg})
+            self._trim_recent()
+            yield ("error", msg)
+            yield ("done", msg)
+            return
+
+        reply, memory_ok, new_summary, new_facts = self._finalize(user_message, accumulated)
+
+        if memory_ok:
+            if new_summary is not None:
+                self.summary = self._trim_summary(new_summary)
+            if new_facts:
+                for f in new_facts:
+                    if f and f not in self.pinned_facts:
+                        self.pinned_facts.append(f)
+
+        self.recent.append({"role": "assistant", "content": reply})
+        self._trim_recent()
+
+        if reply != streamed_reply:
+            yield ("replace", reply)
+        yield ("done", reply)
+
+    def _extract_reply(self, text):
+        m = re.search(r'"reply"\s*:\s*"', text or "")
+        if not m:
+            return None
+        i = m.end()
+        out = []
+        esc = False
+        while i < len(text):
+            c = text[i]
+            if esc:
+                if c == "n":
+                    out.append("\n")
+                elif c == "t":
+                    out.append("\t")
+                elif c == "r":
+                    out.append("\r")
+                elif c == '"':
+                    out.append('"')
+                elif c == "\\":
+                    out.append("\\")
+                else:
+                    out.append(c)
+                esc = False
+            else:
+                if c == "\\":
+                    esc = True
+                elif c == '"':
+                    return "".join(out)
+                else:
+                    out.append(c)
+            i += 1
+        return "".join(out)
+
+    def _finalize(self, user_message, raw):
         reply, new_summary, new_facts = self._parse(raw)
         json_parsed = reply is not None
 
@@ -84,20 +180,15 @@ class Responder:
         # Fallback 2: retry with a simple prompt, no JSON.
         if reply is None:
             simple_system = self.config.fallback_prompt
-            simple = [{"role": "system", "content": simple_system}]
-            # Use only the latest user message to avoid language bias from
-            # earlier turns in another language.
-            simple.append({"role": "user", "content": user_message})
+            simple = [{"role": "system", "content": simple_system},
+                      {"role": "user", "content": user_message}]
             raw2 = self.provider.complete(simple)
             candidate = raw2.strip() if raw2 else ""
             if candidate and self._reply_ok(candidate, user_message):
                 reply = candidate
             else:
-                # Last resort: ask with only the user message.
-                simple2 = [
-                    {"role": "system", "content": simple_system},
-                    {"role": "user", "content": user_message},
-                ]
+                simple2 = [{"role": "system", "content": simple_system},
+                           {"role": "user", "content": user_message}]
                 raw3 = self.provider.complete(simple2)
                 candidate3 = raw3.strip() if raw3 else ""
                 if candidate3 and self._reply_ok(candidate3, user_message):
@@ -105,18 +196,7 @@ class Responder:
                 else:
                     reply = candidate or candidate3 or "Sorry, I could not reply."
 
-        # Apply memory updates only when the JSON path succeeded cleanly.
-        if memory_ok:
-            if new_summary is not None:
-                self.summary = self._trim_summary(new_summary)
-            if new_facts:
-                for f in new_facts:
-                    if f and f not in self.pinned_facts:
-                        self.pinned_facts.append(f)
-
-        self.recent.append({"role": "assistant", "content": reply})
-        self._trim_recent()
-        return reply
+        return reply, memory_ok, new_summary, new_facts
 
     def _has_persian(self, text):
         return any(

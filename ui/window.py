@@ -602,11 +602,72 @@ class ChatWindow(Adw.ApplicationWindow):
         threading.Thread(target=self._fetch_reply, args=(message,), daemon=True).start()
 
     def _fetch_reply(self, message):
-        reply = self.responder.get_response(message)
-        GLib.idle_add(self._finish_reply, reply)
+        started = threading.Event()
+        GLib.idle_add(self._start_assistant_stream, started)
+        started.wait()
+        for kind, payload in self.responder.get_response_stream(message):
+            if kind == "chunk":
+                GLib.idle_add(self._append_stream_chunk, payload)
+            elif kind in ("replace", "error"):
+                GLib.idle_add(self._set_stream_text, payload)
+            elif kind == "done":
+                GLib.idle_add(self._finish_stream, payload)
 
-    def _finish_reply(self, reply):
-        self._add_message("assistant", reply)
+    def _start_assistant_stream(self, started=None):
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        row.add_css_class("message-row")
+        row.add_css_class("assistant")
+        row.set_halign(Gtk.Align.START)
+        row.append(Orb(28))
+
+        bubble = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        bubble.add_css_class("bubble")
+        bubble.add_css_class("assistant")
+        bubble.set_hexpand(False)
+        bubble.set_size_request(300, -1)
+
+        label = Gtk.Label(label="…")
+        label.add_css_class("message-text")
+        label.set_wrap(True)
+        label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        label.set_xalign(0.0)
+        label.set_selectable(True)
+        label.set_max_width_chars(28)
+        label.set_hexpand(False)
+        bubble.append(label)
+
+        row.append(bubble)
+        self.messages_box.append(row)
+        self._stream_row = row
+        self._stream_label = label
+        self._stream_text = ""
+        GLib.idle_add(self._scroll_to_bottom)
+        if started is not None:
+            started.set()
+        return False
+
+    def _append_stream_chunk(self, chunk):
+        if not self._stream_label or not chunk:
+            return False
+        self._stream_text += chunk
+        self._stream_label.set_label(self._stream_text or "…")
+        GLib.idle_add(self._scroll_to_bottom)
+        return False
+
+    def _set_stream_text(self, text):
+        if self._stream_label:
+            self._stream_text = text or ""
+            self._stream_label.set_label(self._stream_text or "…")
+        return False
+
+    def _finish_stream(self, reply):
+        if self._stream_label:
+            self._stream_label.set_label(reply)
+        timestamp = datetime.datetime.now().strftime("%H:%M")
+        self.messages.append({"role": "assistant", "text": reply, "time": timestamp})
+        self.storage.save(self.messages)
+        self._stream_label = None
+        self._stream_row = None
         self._set_busy(False)
         return False
 
