@@ -6,29 +6,34 @@ Personal AI assistant for Arch Linux + niri. Phase 1: UI shell only (no model).
 
 ```
 yavar/
-├── yavar.py            # entry point: app id, single-instance toggle, pid file
+├── yavar.py               # entry point: app id, single-instance toggle, pid file
 ├── core/
-│   ├── __init__.py
-│   ├── responder.py    # turns a user message into a reply (Phase 1: echo)
-│   └── storage.py      # saves/loads chat history to disk (JSON)
+│   ├── config.py          # provider, URL, model, key and prompt settings
+│   ├── prompts.py         # default system and fallback prompts
+│   ├── providers.py       # Ollama and OpenAI-compatible providers (streaming)
+│   ├── responder.py       # rolling memory, JSON parsing, fallbacks
+│   ├── conversations.py   # multi-chat storage with a protected main chat
+│   ├── commands.py        # main-chat control commands
+│   └── storage.py         # legacy single-chat storage
 ├── ui/
-│   ├── __init__.py
-│   ├── window.py       # Libadwaita chat panel: layout, messages, shortcuts
-│   ├── widgets.py      # Cairo-drawn glowing orb (brand + avatars)
-│   └── style.css       # dark aurora theme, Vazirmatn font
+│   ├── window.py          # window shell, shortcuts, sending
+│   ├── sidebar.py         # conversation drawer
+│   ├── chat_view.py       # message bubbles and streaming UI
+│   ├── empty_state.py     # welcome screen
+│   ├── settings_view.py   # provider and prompt settings
+│   ├── widgets.py         # Cairo-drawn glowing orb
+│   └── style.css          # dark aurora theme, Vazirmatn font
 ├── requirements.txt
 └── README.md
 ```
 
-The UI never decides replies: it calls `Responder.get_response()`.
-To move to Phase 2, replace only `core/responder.py`.
+The UI never decides replies: it calls `Responder.get_response_stream()`.
 
 ## Persistence
 
-Chat history is saved to `~/.local/share/yavar/messages.json` after each
-message and restored when the app starts. Clearing the chat (button or
-`Ctrl+L`) deletes the file. The storage lives in `core/storage.py`, so the
-location and format can change without touching the UI.
+Each conversation is saved under `~/.local/share/yavar/chats/` with an
+index at `~/.local/share/yavar/index.json`. The main chat is protected.
+Clearing a chat (button or `Ctrl+L`) empties only the current conversation.
 
 ## UI stack
 
