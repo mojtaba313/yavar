@@ -57,6 +57,7 @@ except ImportError:  # older PyGObject
 
 GLib.set_prgname("yavar")
 
+from core.config import Config
 from core.responder import Responder
 from core.storage import ChatStorage
 from ui.window import ChatWindow
@@ -75,9 +76,10 @@ class YavarApplication(Adw.Application):
 
     def do_activate(self):
         if self.window is None:
-            responder = Responder()
+            config = Config()
+            responder = Responder(config)
             storage = ChatStorage()
-            self.window = ChatWindow(self, responder, storage)
+            self.window = ChatWindow(self, responder, storage, config)
             os.makedirs(CACHE_DIR, exist_ok=True)
             with open(PID_FILE, "w") as f:
                 f.write(str(os.getpid()))

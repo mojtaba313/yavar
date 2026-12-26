@@ -1,15 +1,34 @@
 """Responder: the single place that turns a user message into a reply.
 
-In this phase the responder only echoes the message. In the next phase
-this class is replaced by the model connection. The UI talks to the
-Responder only through get_response(), so nothing else needs to change.
+Phase 2: delegates to a configured provider (local Ollama or an
+OpenAI-compatible API). The UI only calls get_response(), so the
+provider can change without touching the UI.
 """
+
+from core.config import Config
+from core.providers import OllamaProvider, OpenAICompatibleProvider
 
 
 class Responder:
-    """Turn a user message into an assistant reply."""
+    def __init__(self, config=None):
+        self.config = config if config is not None else Config()
+        self.provider = self._build_provider()
+
+    def _build_provider(self):
+        if self.config.provider == "ollama":
+            s = self.config.section("ollama")
+            return OllamaProvider(s.get("base_url", ""), s.get("model", ""))
+        s = self.config.section("openai")
+        return OpenAICompatibleProvider(
+            s.get("base_url", ""), s.get("model", ""), s.get("api_key", "")
+        )
+
+    def reload(self):
+        """Rebuild the provider after settings change."""
+        self.provider = self._build_provider()
 
     def get_response(self, user_message: str) -> str:
-        """Return the assistant reply for the given user message."""
-        # Phase 1: test echo. Replaced by the model in the next phase.
-        return f"Yavar (test mode): {user_message}"
+        try:
+            return self.provider.complete(user_message)
+        except Exception as e:  # noqa: BLE001 - never crash the UI
+            return f"Error: {e}"
