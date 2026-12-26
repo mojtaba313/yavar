@@ -230,3 +230,35 @@ scrollbar slider {
 scrollbar slider:hover {
   background-color: rgba(255, 255, 255, 0.24);
 }
+
+/* ---------------- Settings ---------------- */
+.settings-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #f4f3ff;
+  margin-bottom: 4px;
+}
+
+.settings-label {
+  font-size: 12px;
+  color: #8b8aa6;
+  margin-top: 8px;
+}
+
+.settings-entry {
+  background-color: #171725;
+  border: 1px solid #2a2a3f;
+  border-radius: 12px;
+  padding: 8px 12px;
+  color: #e9e8f6;
+}
+
+.settings-entry:focus-within {
+  border-color: #7c6bff;
+}
+
+.settings-status {
+  font-size: 11.5px;
+  color: #9d8cff;
+  margin-top: 8px;
+}

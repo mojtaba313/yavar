@@ -10,12 +10,16 @@ from pathlib import Path
 import gi
 
 gi.require_version("Gtk", "4.0")
+from gi.repository import Pango
 gi.require_version("Gdk", "4.0")
 gi.require_version("Adw", "1")
 
 from gi.repository import Gtk, Gdk, GLib, Adw
 
+import threading
+
 from ui.widgets import Orb
+from core.config import Config
 from core.storage import ChatStorage
 
 
@@ -41,16 +45,21 @@ def _is_rtl(text):
 class ChatWindow(Adw.ApplicationWindow):
     """Main chat window, styled as a floating side panel."""
 
-    def __init__(self, app, responder, storage=None):
+    def __init__(self, app, responder, storage=None, config=None):
         super().__init__(application=app)
         self.responder = responder
         self.storage = storage if storage is not None else ChatStorage()
+        self.config = config if config is not None else Config()
+        self.responder.config = self.config
         self.messages = []
+        self._busy = False
         self.set_title("Yavar")
 
         # Frameless side panel like the DMS notepad: no system title bar.
         self.set_decorated(False)
+        self.set_resizable(False)
         self.set_default_size(470, 1030)
+        self.set_size_request(470, 1030)
         self.add_css_class("yavar")
 
         # Apply the panel stylesheet.
@@ -81,6 +90,7 @@ class ChatWindow(Adw.ApplicationWindow):
 
         self.stack.add_named(self._build_empty_state(), "empty")
         self.stack.add_named(self._build_history(), "chat")
+        self.stack.add_named(self._build_settings(), "settings")
         self.stack.set_visible_child_name("empty")
         root.append(self.stack)
 
@@ -114,6 +124,13 @@ class ChatWindow(Adw.ApplicationWindow):
         title_box.append(title)
         title_box.append(subtitle)
         header.append(title_box)
+
+        settings_btn = Gtk.Button()
+        settings_btn.add_css_class("icon-btn")
+        settings_btn.set_tooltip_text("تنظیمات")
+        settings_btn.set_child(Gtk.Image.new_from_icon_name("emblem-system-symbolic"))
+        settings_btn.connect("clicked", lambda *_: self.stack.set_visible_child_name("settings"))
+        header.append(settings_btn)
 
         clear_btn = Gtk.Button()
         clear_btn.add_css_class("icon-btn")
@@ -176,6 +193,7 @@ class ChatWindow(Adw.ApplicationWindow):
         self.messages_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.messages_box.add_css_class("messages")
         self.messages_box.set_valign(Gtk.Align.START)
+        self.messages_box.set_hexpand(False)
 
         self.scroll.set_child(self.messages_box)
         return self.scroll
@@ -196,12 +214,12 @@ class ChatWindow(Adw.ApplicationWindow):
         self.entry.connect("activate", self._on_send)
         input_container.append(self.entry)
 
-        send_btn = Gtk.Button()
-        send_btn.add_css_class("send-btn")
-        send_btn.set_tooltip_text("ارسال")
-        send_btn.set_child(Gtk.Image.new_from_icon_name("go-up-symbolic"))
-        send_btn.connect("clicked", self._on_send)
-        input_container.append(send_btn)
+        self.send_btn = Gtk.Button()
+        self.send_btn.add_css_class("send-btn")
+        self.send_btn.set_tooltip_text("ارسال")
+        self.send_btn.set_child(Gtk.Image.new_from_icon_name("go-up-symbolic"))
+        self.send_btn.connect("clicked", self._on_send)
+        input_container.append(self.send_btn)
 
         bottom.append(input_container)
 
@@ -212,6 +230,187 @@ class ChatWindow(Adw.ApplicationWindow):
         bottom.append(hint)
 
         return bottom
+
+    def _build_settings(self):
+        page = Adw.PreferencesPage()
+        page.set_title("تنظیمات")
+        page.set_icon_name("emblem-system-symbolic")
+        page.set_hexpand(False)
+        page.set_size_request(430, -1)
+
+        # Back button row at top.
+        back_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        back_box.set_margin_start(12)
+        back_box.set_margin_top(12)
+        back = Gtk.Button()
+        back.add_css_class("icon-btn")
+        back.set_child(Gtk.Image.new_from_icon_name("go-previous-symbolic"))
+        back.connect("clicked", lambda *_: self._settings_back())
+        back_box.append(back)
+        # Wrap page + back button in a vertical box.
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        outer.set_hexpand(False)
+        outer.append(back_box)
+        outer.append(page)
+
+        # Provider group.
+        group = Adw.PreferencesGroup()
+        group.set_title("ارائه‌دهنده")
+        page.add(group)
+
+        self.provider_row = Adw.ComboRow()
+        self.provider_row.set_title("Provider")
+        model_list = Gtk.StringList.new(["محلی (Ollama)", "API (OpenAI-compatible)"])
+        self.provider_row.set_model(model_list)
+        if self.config.provider == "ollama":
+            self.provider_row.set_selected(0)
+        else:
+            self.provider_row.set_selected(1)
+        self.provider_row.connect("notify::selected", lambda *_: self._sync_provider_fields())
+        group.add(self.provider_row)
+
+        # Connection group.
+        conn_group = Adw.PreferencesGroup()
+        conn_group.set_title("اتصال")
+        page.add(conn_group)
+
+        self.base_url_row = Adw.EntryRow()
+        self.base_url_row.set_title("Base URL")
+        self.base_url_row.set_text(self._current_base_url())
+        conn_group.add(self.base_url_row)
+
+        self.model_row = Adw.EntryRow()
+        self.model_row.set_title("Model")
+        self.model_row.set_text(self._current_model())
+        conn_group.add(self.model_row)
+
+        self.api_key_row = Adw.EntryRow()
+        self.api_key_row.set_title("API key")
+        self.api_key_row.set_text(self._current_api_key())
+        self.api_key_row.set_show_apply_button(False)
+        conn_group.add(self.api_key_row)
+
+        self._sync_provider_fields()
+
+        # Actions group.
+        actions = Adw.PreferencesGroup()
+        page.add(actions)
+        btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        btn_box.set_halign(Gtk.Align.END)
+        btn_box.set_margin_top(8)
+        btn_box.set_margin_bottom(8)
+        test_btn = Gtk.Button(label="تست")
+        test_btn.add_css_class("chip")
+        test_btn.connect("clicked", self._on_test_provider)
+        btn_box.append(test_btn)
+        save_btn = Gtk.Button(label="ذخیره")
+        save_btn.add_css_class("send-btn")
+        save_btn.connect("clicked", self._on_save_settings)
+        btn_box.append(save_btn)
+        actions.add(btn_box)
+
+        self.settings_status = Gtk.Label(label="")
+        self.settings_status.add_css_class("settings-status")
+        self.settings_status.set_xalign(0.0)
+        self.settings_status.set_direction(Gtk.TextDirection.RTL)
+        self.settings_status.set_margin_start(12)
+        actions.add(self.settings_status)
+
+        return outer
+
+    def _settings_field(self, parent, label, value, password=False):
+        lbl = Gtk.Label(label=label)
+        lbl.add_css_class("settings-label")
+        lbl.set_xalign(0.0)
+        parent.append(lbl)
+        entry = Gtk.Entry()
+        entry.add_css_class("entry")
+        entry.add_css_class("settings-entry")
+        entry.set_text(value or "")
+        if password:
+            entry.set_visibility(False)
+            entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+        parent.append(entry)
+        return entry
+
+    def _current_base_url(self):
+        if self.config.provider == "ollama":
+            return self.config.section("ollama").get("base_url", "")
+        return self.config.section("openai").get("base_url", "")
+
+    def _current_model(self):
+        if self.config.provider == "ollama":
+            return self.config.section("ollama").get("model", "")
+        return self.config.section("openai").get("model", "")
+
+    def _current_api_key(self):
+        if self.config.provider == "ollama":
+            return ""
+        return self.config.section("openai").get("api_key", "")
+
+    def _sync_provider_fields(self):
+        is_api = (self.provider_row.get_selected() == 1)
+        self.api_key_row.set_sensitive(is_api)
+        if is_api:
+            s = self.config.section("openai")
+            self.base_url_row.set_text(s.get("base_url", ""))
+            self.model_row.set_text(s.get("model", ""))
+            self.api_key_row.set_text(s.get("api_key", ""))
+        else:
+            s = self.config.section("ollama")
+            self.base_url_row.set_text(s.get("base_url", ""))
+            self.model_row.set_text(s.get("model", ""))
+            self.api_key_row.set_text("")
+
+    def _settings_back(self):
+        # Return to chat if there are messages, else empty.
+        if self.messages:
+            self.stack.set_visible_child_name("chat")
+        else:
+            self.stack.set_visible_child_name("empty")
+
+    def _on_save_settings(self, *_):
+        is_api = (self.provider_row.get_selected() == 1)
+        self.config.provider = "openai" if is_api else "ollama"
+        base_url = self.base_url_row.get_text().strip()
+        model = self.model_row.get_text().strip()
+        if is_api:
+            s = self.config.section("openai")
+            s["base_url"] = base_url or s.get("base_url", "")
+            s["model"] = model
+            s["api_key"] = self.api_key_row.get_text().strip()
+        else:
+            s = self.config.section("ollama")
+            s["base_url"] = base_url or s.get("base_url", "")
+            s["model"] = model
+        self.config.save()
+        self.responder.config = self.config
+        self.responder.reload()
+        self.settings_status.set_text("ذخیره شد")
+
+    def _on_test_provider(self, *_):
+        is_api = (self.provider_row.get_selected() == 1)
+        base_url = self.base_url_row.get_text().strip()
+        model = self.model_row.get_text().strip()
+        if is_api:
+            from core.providers import OpenAICompatibleProvider
+            prov = OpenAICompatibleProvider(base_url, model, self.api_key_row.get_text().strip())
+        else:
+            from core.providers import OllamaProvider
+            prov = OllamaProvider(base_url, model)
+        self.settings_status.set_text("در حال تست…")
+        threading.Thread(target=self._run_test, args=(prov,), daemon=True).start()
+
+    def _run_test(self, prov):
+        try:
+            reply = prov.complete("Say hi in one short sentence.")
+        except Exception as e:  # noqa: BLE001
+            reply = f"Error: {e}"
+        GLib.idle_add(self._show_test_result, reply)
+
+    def _show_test_result(self, reply):
+        self.settings_status.set_text(reply[:120])
+        return False
 
     # ------------------------------------------------------------------
     # Shortcuts
@@ -263,14 +462,17 @@ class ChatWindow(Adw.ApplicationWindow):
         bubble = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         bubble.add_css_class("bubble")
         bubble.add_css_class(role)
+        bubble.set_hexpand(False)
+        bubble.set_size_request(300, -1)
 
         label = Gtk.Label(label=text)
         label.add_css_class("message-text")
         label.set_wrap(True)
-        label.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
         label.set_xalign(0.0)
         label.set_selectable(True)
-        label.set_max_width_chars(32)
+        label.set_max_width_chars(28)
+        label.set_hexpand(False)
         text_direction = (
             Gtk.TextDirection.RTL if _is_rtl(text) else Gtk.TextDirection.LTR
         )
@@ -327,11 +529,26 @@ class ChatWindow(Adw.ApplicationWindow):
         self._send_message(prompt)
 
     def _send_message(self, message):
+        if self._busy:
+            return
         self.entry.set_text("")
         self._add_message("user", message)
-        # Get reply from the responder (UI does not decide the reply).
+        self._set_busy(True)
+        threading.Thread(target=self._fetch_reply, args=(message,), daemon=True).start()
+
+    def _fetch_reply(self, message):
         reply = self.responder.get_response(message)
+        GLib.idle_add(self._finish_reply, reply)
+
+    def _finish_reply(self, reply):
         self._add_message("assistant", reply)
+        self._set_busy(False)
+        return False
+
+    def _set_busy(self, busy):
+        self._busy = busy
+        self.entry.set_sensitive(not busy)
+        self.send_btn.set_sensitive(not busy)
 
     def _on_clear(self, *_):
         child = self.messages_box.get_first_child()
