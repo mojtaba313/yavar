@@ -1,8 +1,9 @@
 """Custom drawn widgets for Yavar.
 
-`Orb` is a small Cairo-drawn gradient orb with a soft glow and a sparkle.
-It is used as the brand avatar in the header and as the welcome hero.
-Cairo gives us shapes and gradients that plain CSS cannot express.
+`Orb` is a small Cairo-drawn gradient orb with a soft glow and a friendly
+robot face. It is used as the brand avatar in the header, the welcome hero
+and beside assistant messages. Cairo gives us shapes and gradients that
+plain CSS cannot express.
 """
 
 import math
@@ -15,7 +16,7 @@ from gi.repository import Gtk
 
 
 class Orb(Gtk.DrawingArea):
-    """A glowing violet orb with a four-point sparkle, drawn with Cairo."""
+    """A glowing violet orb with a simple robot face, drawn with Cairo."""
 
     def __init__(self, size=96):
         super().__init__()
@@ -55,7 +56,7 @@ class Orb(Gtk.DrawingArea):
             cx - r * 0.40, cy - r * 0.45, 0,
             cx - r * 0.40, cy - r * 0.45, r * 0.80,
         )
-        hl.add_color_stop_rgba(0.0, 1.0, 1.0, 1.0, 0.50)
+        hl.add_color_stop_rgba(0.0, 1.0, 1.0, 1.0, 0.44)
         hl.add_color_stop_rgba(1.0, 1.0, 1.0, 1.0, 0.0)
         cr.set_source(hl)
         cr.arc(cx, cy, r * 0.95, 0, 2 * math.pi)
@@ -67,23 +68,57 @@ class Orb(Gtk.DrawingArea):
         cr.arc(cx, cy, r - 0.5, 0, 2 * math.pi)
         cr.stroke()
 
-        # Center sparkle.
-        cr.set_source_rgba(1.0, 1.0, 1.0, 0.92)
-        self._sparkle(cr, cx, cy, r * 0.42)
+        # Robot head.
+        hw = r * 1.08
+        hh = r * 0.86
+        hx = cx - hw / 2.0
+        hy = cy - hh / 2.0 + r * 0.06
+
+        cr.save()
+        _rounded_rect(cr, hx, hy, hw, hh, r * 0.28)
+        head = cairo.LinearGradient(cx, hy, cx, hy + hh)
+        head.add_color_stop_rgb(0.0, 1.0, 1.0, 1.0)
+        head.add_color_stop_rgb(1.0, 0.80, 0.76, 1.0)
+        cr.set_source(head)
+        cr.fill_preserve()
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.55)
+        cr.set_line_width(max(1.0, r * 0.035))
+        cr.stroke()
+        cr.restore()
+
+        # Antenna.
+        antenna_top = hy - r * 0.24
+        cr.set_source_rgba(0.90, 0.88, 1.0, 0.95)
+        cr.set_line_width(max(1.2, r * 0.07))
+        cr.move_to(cx, hy)
+        cr.line_to(cx, antenna_top)
+        cr.stroke()
+        cr.arc(cx, antenna_top - r * 0.05, r * 0.085, 0, 2 * math.pi)
         cr.fill()
 
-        # Small secondary sparkle, top-right.
-        cr.set_source_rgba(1.0, 1.0, 1.0, 0.7)
-        self._sparkle(cr, cx + r * 0.34, cy - r * 0.34, r * 0.16)
-        cr.fill()
+        # Eyes.
+        eye_r = r * 0.115
+        eye_y = cy + r * 0.02
+        cr.set_source_rgb(0.22, 0.16, 0.55)
+        for sign in (-1, 1):
+            cr.arc(cx + sign * r * 0.25, eye_y, eye_r, 0, 2 * math.pi)
+            cr.fill()
 
-    @staticmethod
-    def _sparkle(cr, cx, cy, r):
-        """Trace a four-point sparkle with curved sides."""
-        k = 0.18
-        cr.move_to(cx, cy - r)
-        cr.curve_to(cx, cy - r * k, cx + r * k, cy, cx + r, cy)
-        cr.curve_to(cx + r * k, cy, cx, cy + r * k, cx, cy + r)
-        cr.curve_to(cx, cy + r * k, cx - r * k, cy, cx - r, cy)
-        cr.curve_to(cx - r * k, cy, cx, cy - r * k, cx, cy - r)
-        cr.close_path()
+        # Small smile.
+        if r >= 10:
+            cr.set_source_rgb(0.22, 0.16, 0.55)
+            cr.set_line_width(max(1.0, r * 0.065))
+            cr.set_line_cap(cairo.LINE_CAP_ROUND)
+            cr.arc(cx, cy + r * 0.15, r * 0.17, 0.18 * math.pi, 0.82 * math.pi)
+            cr.stroke()
+
+
+def _rounded_rect(cr, x, y, w, h, radius):
+    """Trace a rounded rectangle path."""
+    r = min(radius, w / 2.0, h / 2.0)
+    cr.new_sub_path()
+    cr.arc(x + w - r, y + r, r, -math.pi / 2.0, 0)
+    cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2.0)
+    cr.arc(x + r, y + h - r, r, math.pi / 2.0, math.pi)
+    cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2.0)
+    cr.close_path()

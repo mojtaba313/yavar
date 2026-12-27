@@ -57,6 +57,16 @@ class Responder:
         self.pinned_facts = []
         self._last_summary = []
 
+    def sync_history(self, messages):
+        """Rebuild recent history from chat messages (e.g. after delete)."""
+        recent = []
+        for item in messages:
+            role = item.get("role")
+            content = item.get("content") or item.get("text", "")
+            if role in ("user", "assistant") and str(content).strip():
+                recent.append({"role": role, "content": content})
+        self.recent = recent[-MAX_RECENT:]
+
     def get_response(self, user_message: str) -> str:
         self.recent.append({"role": "user", "content": user_message})
 

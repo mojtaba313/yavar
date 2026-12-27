@@ -80,9 +80,16 @@ class CommandHandler:
             responder = w._get_responder(chat["id"])
             reply = responder.get_response(msg)
             now = datetime.datetime.now().strftime("%H:%M")
+            provider = w.config.provider
+            try:
+                model = w.config.section(provider).get("model", "")
+            except Exception:
+                model = ""
             target_msgs = w.store.load_messages(chat["id"])
-            target_msgs.append({"role": "user", "text": msg, "time": now})
-            target_msgs.append({"role": "assistant", "text": reply, "time": now})
+            target_msgs.append({"role": "user", "text": msg, "time": now,
+                               "provider": provider, "model": model})
+            target_msgs.append({"role": "assistant", "text": reply, "time": now,
+                               "provider": provider, "model": model})
             w.store.save_messages(chat["id"], target_msgs)
             return f"[{chat['title']}] {reply}"
         return "Unknown command. Type /help."

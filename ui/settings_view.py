@@ -130,7 +130,7 @@ class SettingsView(Gtk.Box):
         test_btn.connect("clicked", self._on_test_provider)
         btn_box.append(test_btn)
         save_btn = Gtk.Button(label="ذخیره")
-        save_btn.add_css_class("send-btn")
+        save_btn.add_css_class("save-btn")
         save_btn.connect("clicked", self._on_save_settings)
         btn_box.append(save_btn)
         actions.add(btn_box)

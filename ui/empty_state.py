@@ -42,7 +42,7 @@ def build_empty_state(on_suggestion):
     chips.set_valign(Gtk.Align.CENTER)
     for prompt in SUGGESTIONS:
         chip = Gtk.Button(label=prompt)
-        chip.add_css_class("chip")
+        chip.add_css_class("prompt-chip")
         chip.set_direction(Gtk.TextDirection.RTL)
         chip.connect("clicked", on_suggestion, prompt)
         chips.append(chip)

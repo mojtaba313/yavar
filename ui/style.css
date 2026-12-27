@@ -1,11 +1,12 @@
-/* Yavar - aurora dark panel theme.
+/* Yavar - deep navy and violet dark panel theme.
    Font: Vazirmatn (installed under ~/.local/share/fonts/Vazirman/). */
 
 window.yavar {
-  background-color: #0b0b12;
-  background-image: linear-gradient(160deg, #0c0c15 0%, #10101c 55%, #0b0b12 100%);
+  background-color: #0c1020;
+  background-image: radial-gradient(circle at 50% -10%, rgba(92, 74, 210, 0.20) 0%, rgba(12, 16, 32, 0) 46%),
+                    linear-gradient(165deg, #0c1020 0%, #0d1226 55%, #0a0e1c 100%);
   font-family: "Vazirmatn", "Vazir", sans-serif;
-  color: #e9e8f6;
+  color: #e9ecff;
 }
 
 .root {
@@ -14,40 +15,39 @@ window.yavar {
 
 /* ---------------- Header ---------------- */
 .header {
-  padding: 16px 16px 14px 16px;
-  background-color: rgba(20, 20, 32, 0.55);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 14px 14px 10px 14px;
+  background: none;
 }
 
-.title {
+.app-title {
   font-weight: 800;
   font-size: 19px;
-  color: #f4f3ff;
+  color: #f7f7ff;
 }
 
-.subtitle {
+.app-subtitle {
   font-size: 11.5px;
-  color: #8b8aa6;
+  color: #8f96b8;
 }
 
 .icon-btn {
-  background-color: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  color: #b9b7d0;
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: #c8c5ff;
   border-radius: 12px;
-  padding: 7px;
-  min-width: 34px;
-  min-height: 34px;
+  padding: 8px;
+  min-width: 36px;
+  min-height: 36px;
 }
 
 .icon-btn:hover {
-  background-color: rgba(124, 107, 255, 0.22);
-  border-color: rgba(124, 107, 255, 0.55);
+  background-color: rgba(124, 107, 255, 0.16);
+  border-color: rgba(124, 107, 255, 0.28);
   color: #ffffff;
 }
 
 .icon-btn:active {
-  background-color: rgba(124, 107, 255, 0.38);
+  background-color: rgba(124, 107, 255, 0.30);
 }
 
 /* ---------------- Empty state ---------------- */
@@ -63,32 +63,32 @@ window.yavar {
 
 .empty-sub {
   font-size: 13px;
-  color: #8b8aa6;
+  color: #8f96b8;
 }
 
 .chips {
   margin-top: 18px;
 }
 
-.chip {
-  background-color: rgba(255, 255, 255, 0.045);
+.prompt-chip {
+  background-color: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 11px 18px;
   color: #d9d7ee;
   font-size: 13px;
   font-weight: 500;
-  min-width: 270px;
+  min-width: 290px;
 }
 
-.chip:hover {
+.prompt-chip:hover {
   background-color: rgba(124, 107, 255, 0.20);
   border-color: rgba(124, 107, 255, 0.60);
   color: #ffffff;
   box-shadow: 0 6px 18px rgba(124, 107, 255, 0.22);
 }
 
-.chip:active {
+.prompt-chip:active {
   background-color: rgba(124, 107, 255, 0.34);
 }
 
@@ -98,126 +98,419 @@ window.yavar {
 }
 
 .messages {
-  padding: 18px 14px 10px 14px;
+  padding: 14px 14px 10px 14px;
 }
 
 .message-row.user {
-  margin-left: 44px;
+  margin-left: 38px;
 }
 
 .message-row.assistant {
-  margin-right: 44px;
+  margin-right: 18px;
 }
 
 .bubble {
-  padding: 10px 14px;
-  border-radius: 16px;
+  padding: 12px 16px;
+  border-radius: 19px;
+  border: 1px solid transparent;
 }
 
 .bubble.user {
-  background-image: linear-gradient(135deg, #7c6bff 0%, #5a4ae0 100%);
-  border-bottom-right-radius: 5px;
-  box-shadow: 0 6px 16px rgba(94, 78, 230, 0.30);
+  background-image: linear-gradient(135deg, #6554e8 0%, #5546c8 100%);
+  border-bottom-right-radius: 7px;
+  box-shadow: 0 6px 18px rgba(75, 62, 196, 0.34);
 }
 
 .bubble.assistant {
-  background-color: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-bottom-left-radius: 5px;
+  background-color: #1b2138;
+  border-color: rgba(255, 255, 255, 0.045);
+  border-bottom-left-radius: 7px;
 }
 
 .message-text {
-  font-size: 14px;
-  color: #e9e8f6;
+  font-size: 15px;
+  color: #eceeff;
 }
 
 .bubble.user .message-text {
   color: #ffffff;
 }
 
-.timestamp {
-  font-size: 10px;
-  color: rgba(255, 255, 255, 0.50);
-  margin-top: 4px;
+.message-meta {
+  margin-top: 2px;
 }
 
-.bubble.assistant .timestamp {
-  color: #8b8aa6;
+.timestamp {
+  font-size: 10px;
+  color: #8790b4;
+}
+
+.bubble.user .timestamp {
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.ticks {
+  font-size: 9px;
+  color: #cfd0ff;
+}
+
+.message-info {
+  font-size: 9px;
+  color: #7f86a8;
+}
+
+/* Hover actions under each bubble. */
+.message-actions {
+  opacity: 0;
+  padding: 2px 2px 0 2px;
+}
+
+.message-row:hover .message-actions,
+.message-row.selected .message-actions {
+  opacity: 1;
+}
+
+.message-action {
+  padding: 4px;
+  min-width: 26px;
+  min-height: 26px;
+  border-radius: 8px;
+  color: #9299bd;
+}
+
+.message-action:hover {
+  color: #ffffff;
+  background-color: rgba(124, 107, 255, 0.20);
+}
+
+/* ---------------- Selection ---------------- */
+.select-check {
+  color: #ffffff;
+  padding: 0;
+  min-width: 22px;
+  min-height: 22px;
+}
+
+.select-check check {
+  background-color: #161c32;
+  border: 1px solid #3b436a;
+  border-radius: 7px;
+  color: #ffffff;
+}
+
+.select-check check:checked {
+  background-color: #6c5ce7;
+  border-color: #8c7dff;
+}
+
+.selection-bar {
+  padding: 8px 14px;
+  background-color: #121831;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.selection-label {
+  font-size: 12.5px;
+  color: #d9d7ff;
+}
+
+.selection-btn {
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 5px 10px;
+  min-width: 0;
+  min-height: 0;
+  font-size: 12px;
+  color: #e2e1f5;
+}
+
+.selection-btn:hover {
+  background-color: rgba(124, 107, 255, 0.22);
+  border-color: rgba(124, 107, 255, 0.55);
+  color: #ffffff;
+}
+
+.selection-btn.destructive {
+  color: #ffb5b5;
+  border-color: rgba(255, 107, 107, 0.25);
+}
+
+.selection-btn.destructive:hover {
+  background-color: rgba(255, 90, 90, 0.20);
+  border-color: rgba(255, 90, 90, 0.55);
+}
+
+/* ---------------- Message context menu ---------------- */
+popover.message-menu,
+popover.message-menu > contents,
+.menu-box,
+.menu-item,
+.menu-item label {
+  font-family: "Vazirmatn", "Vazir", sans-serif;
+}
+
+popover.message-menu {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+popover.message-menu > contents {
+  background-color: #1a2038;
+  border: 1px solid #2d3558;
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.50);
+}
+
+.menu-box {
+  min-width: 190px;
+}
+
+.menu-item {
+  background-color: transparent;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 10px;
+  min-width: 0;
+  min-height: 0;
+  color: #e6e8ff;
+  font-size: 13px;
+}
+
+.menu-item:hover {
+  background-color: rgba(124, 107, 255, 0.20);
+  color: #ffffff;
+}
+
+.menu-item.destructive {
+  color: #ffb5b5;
+}
+
+.menu-item.destructive:hover {
+  background-color: rgba(255, 90, 90, 0.20);
+  color: #ffffff;
+}
+
+.menu-icon {
+  color: #aeb4d8;
+}
+
+.menu-item.destructive .menu-icon {
+  color: #ff9c9c;
+}
+
+.menu-separator {
+  margin: 4px 6px;
+  background-color: rgba(255, 255, 255, 0.08);
 }
 
 /* ---------------- Bottom input bar ---------------- */
 .bottom {
-  padding: 12px 14px 12px 14px;
-  background-color: rgba(20, 20, 32, 0.50);
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 8px 14px 12px 14px;
+  background: none;
+}
+
+.attach-box {
+  margin-bottom: 6px;
+}
+
+.attach-chip {
+  background-color: rgba(124, 107, 255, 0.12);
+  border: 1px solid rgba(124, 107, 255, 0.28);
+  border-radius: 12px;
+  padding: 4px 6px 4px 10px;
+  color: #dcdaff;
+  font-size: 11.5px;
+}
+
+.attach-remove {
+  padding: 2px;
+  min-width: 22px;
+  min-height: 22px;
+  border-radius: 7px;
 }
 
 .input-container {
-  background-color: #171725;
-  border: 1px solid #2a2a3f;
-  border-radius: 20px;
-  padding: 5px 5px 5px 14px;
+  background-color: #171d35;
+  border: 1px solid #262e4d;
+  border-radius: 26px;
+  padding: 5px 6px;
 }
 
-.input-container:focus-within {
-  border-color: #7c6bff;
-  box-shadow: 0 0 0 3px rgba(124, 107, 255, 0.18);
+
+.attach-btn {
+  border-radius: 20px;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 6px;
+  color: #c8c5ff;
+}
+
+.entry-wrap,
+.entry-wrap *,
+.entry-wrap scrolledwindow,
+.entry-wrap undershoot,
+.entry-wrap overshoot,
+.entry-wrap viewport {
+  background: none;
+  border: none;
+  box-shadow: none;
+  outline: none;
+  outline-width: 0;
+}
+
+textview.entry,
+textview.entry text {
+  background: none;
+  color: #eef0ff;
+  border: none;
+  outline: none;
+  box-shadow: none;
+}
+
+textview.entry {
+  padding: 9px 4px;
+  font-size: 14px;
+  caret-color: #9e8fff;
+}
+
+textview.entry selection,
+textview.entry text selection,
+entry.entry selection {
+  background-color: rgba(124, 107, 255, 0.45);
+  color: #ffffff;
+}
+
+textview.entry:focus,
+textview.entry:focus-within,
+textview.entry:focus-visible,
+textview.entry:focus-visible text,
+textview:focus,
+textview:focus-within,
+textview:focus-visible {
+  outline: none;
+  outline-width: 0;
+  box-shadow: none;
+  border: none;
+}
+
+.entry-placeholder {
+  color: #8b92b5;
+  font-size: 14px;
+  padding: 9px 4px;
 }
 
 entry.entry {
   background: none;
-  color: #e9e8f6;
+  color: #eef0ff;
   border: none;
   padding: 9px 4px;
   font-size: 14px;
-  caret-color: #9d8cff;
+  caret-color: #9e8fff;
 }
 
-entry.entry:focus {
+entry.entry:focus,
+entry.entry:focus-within,
+entry.entry:focus-visible {
+  outline: none;
   box-shadow: none;
+  border: none;
+}
+
+entry.entry placeholder {
+  color: #8b92b5;
 }
 
 .send-btn {
-  background-image: linear-gradient(135deg, #8a78ff 0%, #5f4ee6 100%);
+  background-image: linear-gradient(135deg, #7867f0 0%, #5a4ad4 100%);
   color: #ffffff;
   border: none;
-  border-radius: 20px;
+  border-radius: 22px;
   padding: 0;
-  min-width: 40px;
+  min-width: 64px;
   min-height: 40px;
-  box-shadow: 0 4px 14px rgba(95, 78, 230, 0.45);
+  box-shadow: 0 5px 16px rgba(84, 68, 204, 0.45);
+}
+
+.send-btn image {
+  -gtk-icon-size: 16px;
 }
 
 .send-btn:hover {
-  background-image: linear-gradient(135deg, #9988ff 0%, #6c5bf0 100%);
+  background-image: linear-gradient(135deg, #8878ff 0%, #6655e6 100%);
 }
 
 .send-btn:active {
-  background-image: linear-gradient(135deg, #7a6af0 0%, #5243cf 100%);
+  background-image: linear-gradient(135deg, #6e5ee6 0%, #4e40c0 100%);
+}
+
+.send-btn:disabled {
+  opacity: 0.6;
 }
 
 .send-btn image {
   color: #ffffff;
 }
 
-.hint {
-  font-size: 10.5px;
-  color: #6b6a85;
+.hint-box {
   margin-top: 8px;
 }
 
+.hint,
+.hint-icon {
+  font-size: 10.5px;
+  color: #7f86a8;
+}
+
+/* Keep toasts above the input bar. */
+toast {
+  margin-bottom: 96px;
+}
+
 /* ---------------- Sidebar ---------------- */
+.scrim {
+  background-color: rgba(3, 5, 12, 0.58);
+}
+
 .sidebar {
-  background-color: rgba(12, 12, 20, 0.98);
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 8px;
+  background-color: #101529;
+  border-right: 1px solid #232b49;
+  padding: 14px 12px 12px 12px;
+  box-shadow: 10px 0 34px rgba(0, 0, 0, 0.48);
+}
+
+.sidebar-title {
+  font-size: 17px;
+  font-weight: 800;
+  color: #f4f3ff;
+}
+
+.sidebar-primary {
+  background-image: linear-gradient(135deg, #6d5ce8 0%, #5746c8 100%);
+  border: none;
+  border-radius: 12px;
+  padding: 10px 12px;
+  min-height: 0;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(80, 64, 196, 0.30);
+}
+
+.sidebar-primary:hover {
+  background-image: linear-gradient(135deg, #7d6cf7 0%, #6352d8 100%);
 }
 
 .sidebar-btn {
-  background-color: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 10px;
   padding: 8px 10px;
+  min-height: 0;
   color: #d9d7ee;
   font-size: 12px;
   min-width: 0;
@@ -225,7 +518,17 @@ entry.entry:focus {
 
 .sidebar-btn:hover {
   background-color: rgba(124, 107, 255, 0.20);
-  border-color: rgba(124, 107, 255, 0.60);
+  border-color: rgba(124, 107, 255, 0.55);
+  color: #ffffff;
+}
+
+.sidebar-btn.danger {
+  color: #ffb5b5;
+}
+
+.sidebar-btn.danger:hover {
+  background-color: rgba(255, 90, 90, 0.18);
+  border-color: rgba(255, 90, 90, 0.50);
   color: #ffffff;
 }
 
@@ -234,17 +537,52 @@ entry.entry:focus {
 }
 
 .sidebar listbox row {
-  padding: 6px 8px;
-  border-radius: 8px;
+  padding: 0;
+  border-radius: 10px;
+  margin-bottom: 4px;
+}
+
+.chat-row-box {
+  padding: 9px 10px;
+}
+
+.sidebar listbox row:hover {
+  background-color: rgba(255, 255, 255, 0.045);
 }
 
 .sidebar listbox row:selected {
-  background-color: rgba(124, 107, 255, 0.25);
+  background-color: rgba(124, 107, 255, 0.22);
+}
+
+.sidebar listbox row label {
+  color: #d5d8f0;
+  font-size: 13px;
+}
+
+.sidebar listbox row label.main-chat {
+  font-weight: 700;
+  color: #f0efff;
 }
 
 /* ---------------- Focus rings ---------------- */
-/* Drop the default (blue) focus ring; the violet ring on the input box
-   (input-container:focus-within) is the one we keep. */
+/* Drop the default focus ring on the entry; keep other focus rings. */
+.entry-wrap,
+.entry-wrap:focus,
+.entry-wrap:focus-within,
+.entry-wrap:focus-visible,
+textview.entry,
+textview.entry:focus,
+textview.entry:focus-within,
+textview.entry:focus-visible,
+textview.entry text,
+textview.entry text:focus {
+  outline: none;
+  outline-width: 0;
+  outline-style: none;
+  box-shadow: none;
+  border: none;
+}
+
 button:focus,
 entry:focus {
   outline: none;
@@ -277,24 +615,58 @@ scrollbar slider:hover {
 
 .settings-label {
   font-size: 12px;
-  color: #8b8aa6;
+  color: #8f96b8;
   margin-top: 8px;
 }
 
 .settings-entry {
-  background-color: #171725;
-  border: 1px solid #2a2a3f;
+  background-color: #171d35;
+  border: 1px solid #262e4d;
   border-radius: 12px;
   padding: 8px 12px;
-  color: #e9e8f6;
+  color: #e9ecff;
 }
 
 .settings-entry:focus-within {
-  border-color: #7c6bff;
+  border-color: #7b6bf2;
 }
 
 .settings-status {
   font-size: 11.5px;
   color: #9d8cff;
   margin-top: 8px;
+}
+
+.chip {
+  background-color: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 8px 14px;
+  color: #d9d7ee;
+  font-size: 12px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.chip:hover {
+  background-color: rgba(124, 107, 255, 0.20);
+  border-color: rgba(124, 107, 255, 0.60);
+  color: #ffffff;
+}
+
+.save-btn {
+  background-image: linear-gradient(135deg, #7867f0 0%, #5a4ad4 100%);
+  border: none;
+  border-radius: 12px;
+  padding: 9px 18px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 0;
+  min-height: 0;
+  box-shadow: 0 4px 14px rgba(84, 68, 204, 0.38);
+}
+
+.save-btn:hover {
+  background-image: linear-gradient(135deg, #8878ff 0%, #6655e6 100%);
 }

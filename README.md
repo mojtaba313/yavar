@@ -18,11 +18,13 @@ yavar/
 ├── ui/
 │   ├── window.py          # window shell, shortcuts, sending
 │   ├── sidebar.py         # conversation drawer
-│   ├── chat_view.py       # message bubbles and streaming UI
+│   ├── chat_view.py       # message list, streaming UI, selection
+│   ├── message_row.py     # bubble, hover actions and context menu
 │   ├── empty_state.py     # welcome screen
 │   ├── settings_view.py   # provider and prompt settings
+│   ├── text.py            # RTL text helper
 │   ├── widgets.py         # Cairo-drawn glowing orb
-│   └── style.css          # dark aurora theme, Vazirmatn font
+│   └── style.css          # deep navy and violet theme, Vazirmatn font
 ├── requirements.txt
 └── README.md
 ```
@@ -43,8 +45,15 @@ Clearing a chat (button or `Ctrl+L`) empties only the current conversation.
 - **Vazirmatn** font for Persian text.
 
 UI details: welcome screen with quick-prompt chips, chat bubbles with
-avatars and timestamps, toast when the chat is cleared, and per-message
-right-to-left detection (Persian is RTL, English is LTR).
+avatars and timestamps, per-message right-to-left detection, and a
+header with the brand and a settings button. The input bar supports a
+text-file attachment and a stop button while a reply streams.
+
+Message options: copy a message, copy the whole chat, regenerate the
+latest reply, delete a message, and select one or more messages to copy
+or delete them together. A right-click context menu and hover buttons
+both open these actions. A confirmation dialog protects multi-message
+deletion. Toasts confirm copy, delete and stop actions.
 
 ## Persian text
 
